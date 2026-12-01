@@ -22,7 +22,7 @@ t_end = 5;
 %use cell array to setup the calc and plot loop
 
 solvers = {@expl_euler,@heun,@runge_kutta};
-names = {"explict euler","heun","runge kutta"};
+names = {"explicit euler","heun","runge kutta"};
 t_fine= linspace(0,t_end,500);%fine grid value for x exact
 f = @(y)lamda*y;
 for s = 1:numel(solvers)%iteration through different solvers 
