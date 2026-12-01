@@ -11,7 +11,45 @@ title("x(t) = e^{-t} for t \in [0, 5]");
 
 
 %ci)
+%We want to investigate the behavior of the approximate 
+% solutions for different time step sizes
+h=[1,0.5,0.25,0.125];
 
+%(1) with initial conditions 
+y0 = 1;
+%(2)end time tend = 5
+t_end = 5;
+%use cell array to setup the calc and plot loop
+
+solvers = {@expl_euler,@heun,@runge_kutta};
+names = {"explict euler","heun","runge kutta"};
+t_fine= linspace(0,t_end,500);%fine grid value for x exact
+f = @(y)lamda*y;
+for s = 1:numel(solvers)%iteration through different solvers 
+    solver = solvers{s};
+    E = zeros(1,numel(h));
+    figure;
+    hold on;%hold for both step size plot and exact function plot
+    grid on;
+    for i = 1:numel(h) %iteration through different step size
+        dt=h(i);
+        x = solver(y0,dt,f,t_end);
+        t = (0:numel(x)-1) * dt;
+        E(i) = sqrt(dt/t_end*sum((x - x_exact(t)).^2));
+        plot(t, x, '-o', DisplayName = sprintf('\\deltat = %g', dt));
+    end 
+   
+    plot(t_fine, x_exact(t_fine), 'k', LineWidth = 1.5, DisplayName = 'exact');
+    legend; xlabel('t'); ylabel('x(t)'); title(names{s});
+    hold off;
+    red = E(1:end-1) ./ E(2:end);     
+
+    %table print
+    fprintf('\n%s\n', names{s});
+    fprintf('%-12s', 'dt');         fprintf('%12g',   h); fprintf('\n');
+    fprintf('%-12s', 'error');      fprintf('%12.4e', E);   fprintf('\n');
+    fprintf('%-12s%12s', 'error red.', '-'); fprintf('%12.4f', red); fprintf('\n');
+end
 
 
 
