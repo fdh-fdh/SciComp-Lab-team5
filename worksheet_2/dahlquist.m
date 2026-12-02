@@ -53,6 +53,42 @@ end
 
 
 
+%e)
+mu = 1;
+F = @(Y) [Y(2); mu*(1 - Y(1)^2)*Y(2) - Y(1)];
+Y0 = [1; 1];
+dt = 0.1;
+t_end = 20;
+Y = heun(Y0, dt, F, t_end);
+t = (0:size(Y,2)-1) * dt;
+
+figure;
+subplot(1,3,1);
+plot(t, Y(1,:), LineWidth = 1.2); grid on;
+xlabel('t'); ylabel('x'); title('x vs. t');
+subplot(1,3,2);
+plot(t, Y(2,:), LineWidth = 1.2); grid on;
+xlabel('t'); ylabel('y'); title('y vs. t');
+subplot(1,3,3);
+plot(Y(1,:), Y(2,:), LineWidth = 1.2); hold on;
+plot(Y0(1), Y0(2), 'ro', MarkerFaceColor = 'r'); hold off;
+grid on; axis equal;
+xlabel('x'); ylabel('y'); title('phase space (y vs. x)');
+
+%e) optional
+[Xg, Yg] = meshgrid(linspace(-3,3,21), linspace(-4,4,21));
+U = Yg;
+V = mu*(1 - Xg.^2).*Yg - Xg;
+L = sqrt(U.^2 + V.^2);
+L(L == 0) = 1;
+figure;
+quiver(Xg, Yg, U./L, V./L, 0.5); hold on;
+plot(Y(1,:), Y(2,:), 'r', LineWidth = 1.5); hold off;
+axis tight; grid on;
+xlabel('x'); ylabel('y'); title('Van der Pol phase space, \mu = 1');
+
+
+
 
 %b1) explicit Euler method
 
@@ -72,26 +108,29 @@ function y= expl_euler(y0,h,f,t_end)
    
 end
 
-%b2method of Heun
+%b2) method of Heun
+%d)
 
 function y = heun(y0,h,f,t_end)
-%y0 initial value 
+%y0 initial value
 %h step size
 %f function handle
 %t_end end of the interval
 
 n = round(t_end/h); %iteration number
 
-y = zeros(1,n+1);
-y(1)= y0; 
+y = zeros(numel(y0),n+1);
+y(:,1) = y0(:);
 
 for k=1:n
-    y_ = y(k) + h*f(y(k));
-    y(k+1) = y(k)  + h/2*(f(y(k))+f(y_));
+    y_ = y(:,k) + h*f(y(:,k));
+    y(:,k+1) = y(:,k) + h/2*(f(y(:,k))+f(y_));
 end
 
 
 end
+
+%b3) Runge-Kutta method
 
 function y= runge_kutta(y0,h,f,t_end)
 %y0 initial value 
