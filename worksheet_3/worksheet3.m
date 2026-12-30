@@ -20,6 +20,7 @@ df = @(y) lamda;
 solvers = {@(dt) expl_euler(y0, dt, t_end, f), ...
     @(dt) impl_euler(y0, dt, t_end, f, df)};
 names = {"explicit euler", "implicit euler"};
+stable = false(numel(solvers), numel(h)); %f) one row per method, one column per dt
 t_fine= linspace(0,t_end,500);%fine grid value for x exact
 
 for s = 1:numel(solvers)%iteration through different solvers 
@@ -31,6 +32,7 @@ for s = 1:numel(solvers)%iteration through different solvers
     for i = 1:numel(h) %iteration through different step size
         dt=h(i);
         x = solver(dt);
+        stable(s,i) = all(x >= 0); %f) exact solution is positive, so negative values are unphysical
 
         t = (0:numel(x)-1) * dt;
         E(i) = sqrt(dt/t_end*sum((x - x_exact(t)).^2));
@@ -53,11 +55,58 @@ end
 
 
 
+%f) stability table
+fprintf('\nStable cases (x = stable)\n');
+fprintf('%-16s', 'dt'); fprintf('%10g', h); fprintf('\n');
+for s = 1:numel(solvers)
+    marks = repmat("-", 1, numel(h));
+    marks(stable(s,:)) = "x"; %mark stable cases with a cross
+    fprintf('%-16s', names{s}); fprintf('%10s', marks); fprintf('\n');
+end
+
 %test for newton method
 r = newton(1, @(x) x^3 - 3, @(x) 3*x^2);
 fprintf('Newton test: %.10f (exact %.10f)\n', r, 3^(1/3));
 
+%g) Van der Pol with explicit Euler
+mu = 4;
+f_vdp = @(y) [y(2); mu*(1-y(1)^2)*y(2)-y(1)];
+y0_vdp = [1; 1];
+t_end_vdp = 20;
+dt_vdp = 0.1;
 
+Y = expl_euler(y0_vdp, dt_vdp, t_end_vdp, f_vdp);
+t = (0: size(Y, 2)-1)*dt_vdp;
+
+figure;
+subplot(1,3,1); plot(t, Y(1,:), '-o'); grid on; ylim([-5,5]);
+xlabel('t'); ylabel('u'); title('u vs. t');
+subplot(1,3,2); plot(t, Y(2,:), '-o'); grid on; ylim([-10,10]);
+xlabel('t'); ylabel('v'); title('v vs. t');
+subplot(1,3,3); plot(Y(1,:), Y(2,:), '-o'); grid on; xlim([-5,5]); ylim([-10,10]);
+xlabel('u'); ylabel('v'); title('v vs. u');
+
+
+%i) Van der Pol with implicit Euler
+df_vdp = @(y) [0 1; -2*mu*y(1)*y(2)-1 mu*(1-y(1)^2)];
+
+Y_impl = impl_euler(y0_vdp, dt_vdp, t_end_vdp, f_vdp, df_vdp);
+t_impl = (0: size(Y_impl, 2)-1)*dt_vdp;
+
+figure;
+subplot(1,3,1); plot(t_impl, Y_impl(1,:), '-o'); grid on;
+xlabel('t'); ylabel('u'); title('u vs. t');
+subplot(1,3,2); plot(t_impl, Y_impl(2,:), '-o'); grid on;
+xlabel('t'); ylabel('v'); title('v vs. t');
+subplot(1,3,3); plot(Y_impl(1,:), Y_impl(2,:), '-o'); grid on;
+xlabel('u'); ylabel('v'); title('v vs. u');
+sgtitle('Van der Pol, implicit Euler, \deltat = 0.1');
+
+
+%j) implicit Euler with dt = 1.0
+dt_j = 1.0;
+Y_j = impl_euler(y0_vdp, dt_j, t_end_vdp, f_vdp, df_vdp);
+fprintf('VdP, dt = %g: %d of %d steps computed\n', dt_j, size(Y_j,2)-1, round(t_end_vdp/dt_j));
 
 %explicit Euler method
 
@@ -85,7 +134,7 @@ function y=impl_euler(y_0, dt, t_end, f, df)
     for k = 1:n
         y_k=y(:,k);
         G=@(a) a-f(a)*dt-y(:,k);
-        dG= @(a) 1-df(a)*dt;
+        dG= @(a) eye(numel(y_0))-df(a)*dt;
 
         try
            y(:,k+1)= newton(y_k,G,dG);
@@ -106,7 +155,11 @@ end
 function y=newton(x_0,G,dG)
   y=x_0;
   for k=1:100
-      delta = dG(y)\G(y);
+      J = dG(y);
+      if ~(rcond(J) > eps)
+          error("Singular matrix in Newton solver.")
+      end
+      delta = J\G(y);
       y= y-delta;
       if norm(delta) <= 1e-8
           return 
@@ -114,3 +167,5 @@ function y=newton(x_0,G,dG)
   end
   error("Newton solver exceeds maximum iterations")
 end
+
+
